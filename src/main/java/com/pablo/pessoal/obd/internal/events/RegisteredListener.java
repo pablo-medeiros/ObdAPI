@@ -3,13 +3,13 @@ package com.pablo.pessoal.obd.internal.events;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-public class RegisteredListener<T extends Event> {
+public class RegisteredListener {
 
     private final Listener listener;
     private final Method method;
     private final EventPriority priority;
     private final boolean ignoreCancelled;
-    private final Class<T> aClass;
+    private final Class<? extends Event> aClass;
 
     public RegisteredListener(Listener listener, Method method){
         this.listener = listener;
@@ -17,10 +17,10 @@ public class RegisteredListener<T extends Event> {
         EventHandler handler = method.getAnnotation(EventHandler.class);
         this.priority = handler.priority();
         this.ignoreCancelled = handler.ignoreCancelled();
-        this.aClass = (Class<T>) method.getParameterTypes()[0];
+        this.aClass = (Class<? extends Event>) method.getParameterTypes()[0];
     }
 
-    public void dispatch(T event) throws InvocationTargetException, IllegalAccessException {
+    public <T extends Event> void dispatch(T event) throws InvocationTargetException, IllegalAccessException {
         if(event instanceof Cancellable&&((Cancellable) event).isCancelled()&&ignoreCancelled)return;
         method.invoke(listener,event);
     }
@@ -41,7 +41,7 @@ public class RegisteredListener<T extends Event> {
         return ignoreCancelled;
     }
 
-    public Class<T> getEventClass() {
+    public Class<? extends Event> getEventClass() {
         return aClass;
     }
 }

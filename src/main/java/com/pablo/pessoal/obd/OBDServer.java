@@ -1,5 +1,7 @@
 package com.pablo.pessoal.obd;
 
+import com.pablo.pessoal.obd.internal.OBDConnection;
+
 import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -7,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 
-public class OBDServer {
+public class OBDServer implements OBDConnection {
 
     private final ServerSocket serverSocket;
     private final InputWriter inputStream;
@@ -31,31 +33,43 @@ public class OBDServer {
                     throw new RuntimeException(e);
                 }
             }
-        }).start();
-    }
-
-    public InputStream getInputStream(){
-        return inputStream.getInputStream();
-    }
-
-    public OutputStream getOutputStream(){
-        return outputStream.getOutputStream();
+        },"OBDServer-Connection").start();
     }
 
     private void accept(Socket socket) {
-        new Thread(() -> {
+        Thread thread = new Thread(() -> {
             try (InputStream input = socket.getInputStream()) {
                 byte[] buff = new byte[1024];
                 int bytes;
-                while ((bytes = input.read(buff)) > -1) {
+                while ((bytes = input.read(buff)) > 0) {
                     inputStream.write(buff, 0, bytes);
                 }
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        }).start();
+        },"OBDServer-Reader");
+        thread.setDaemon(true);
+        thread.start();
     }
 
+    @Override
+    public OutputStream getOutput() {
+        return outputStream.getOutputStream();
+    }
+
+    @Override
+    public InputStream getInput() {
+        return inputStream.getInputStream();
+    }
+
+    @Override
+    public void close() throws IOException {
+        serverSocket.close();
+        inputStream.outputStream.close();
+        inputStream.inputStream.close();
+        outputStream.outputStream.close();
+        outputStream.inputStream.close();
+    }
 
     private static class InputWriter{
 
